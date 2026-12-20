@@ -1,0 +1,25 @@
+{
+  "name": "sdk-panel",
+  "version": "1.3.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "wrangler dev",
+    "deploy": "wrangler deploy",
+    "assets:build": "node scripts/build-assets.mjs",
+    "db:migrate": "wrangler d1 execute panel --file=schema.sql",
+    "keys": "node scripts/generate-keys.mjs",
+    "mak:keys": "node scripts/mak-keys.mjs",
+    "mak:check": "node scripts/check-mak-secrets.mjs",
+    "mak:secrets": "node scripts/set-worker-secrets.mjs",
+    "mak:verify": "node scripts/verify-mak-status.mjs",
+    "test": "node test/smoke.mjs && node test/mak.mjs && node test/bcore.mjs && node test/onecore.mjs"
+  },
+  "dependencies": {
+    "tweetnacl": "^1.0.3"
+  },
+  "devDependencies": {
+    "tailwindcss": "3.4.17",
+    "wrangler": "^3.0.0"
+  }
+}

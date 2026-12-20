@@ -1,0 +1,41 @@
+name = "panel"
+main = "src/index.js"
+compatibility_date = "2025-01-01"
+compatibility_flags = ["nodejs_compat"]
+
+[vars]
+PANEL_CODE = "YUVI_001"
+PANEL_NAME = "YUVI PANEL"
+MAK_SERVER_NAME = "MAK Activation"
+# Legacy fallback ids only. Normal MAK/2 keys are generated from /sdk/server
+# and carry their own random ids (MAK-ED-*, MAK-ENC-*).
+MAK_SIGNING_KEY_ID = "MAK-ED25519-01"
+MAK_ENC_KEY_ID = "MAK-ENC-01"
+# Origin of the frontend app (e.g. "https://panel.example.com") — only
+# needed when it is cross-origin to this Worker.
+# Required for cross-origin /api/* calls with credentials. Same-origin
+# deployments can leave this empty.
+FRONTEND_ORIGIN = ""
+
+# Secrets (NEVER commit values here). Set via:
+#   wrangler secret put BCORE_SECRET
+#   wrangler secret put MUNDO_SALT
+#   wrangler secret put ARCX_TOKEN_SALT
+#   wrangler secret put OPENCODE_ENC_KEY   # 64 hex chars, from OpenCodeAndroid/.panel-secret
+#   wrangler secret put OPENCODE_ADMIN_PASSWORD  # standalone /opencode admin login
+#   wrangler secret put MAK_SIGNING_KEY    # OPTIONAL legacy fallback
+#   wrangler secret put MAK_ENC_KEY        # OPTIONAL legacy fallback
+# Normal MAK/2 keys are generated from /sdk/server; no secret is required.
+#   wrangler secret put IP_HASH_SALT       # optional, hashes client IPs in logs
+# Legacy fallbacks in src/crypto.js / src/p-connect.js keep old clients
+# working until a documented rotation. See SECURITY.md.
+
+# Temporary remote debugging ONLY: set to "1" to include the exception
+# message in /connect + /encrypt 500 responses. REMOVE after debugging —
+# it leaks internals by design.
+# DEBUG_ERRORS = "1"
+
+[[d1_databases]]
+binding = "DB"
+database_name = "test"
+database_id = "84b7aad4-5715-4ab4-bbc1-778c8878927c"
