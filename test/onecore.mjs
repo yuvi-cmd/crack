@@ -127,6 +127,42 @@ console.log('onecore fixed session key setting');
   ok(b.ok === true && b.payloads.decryption_key === FIXED, 'onecore_session_key_hex used verbatim as session key');
 }
 
+console.log('onecore upstream gateway mode (aar from ORIGINAL server)');
+{
+  const UPKEY = '22'.repeat(32);
+  await env.DB.prepare("INSERT INTO mod_settings (setting_name,setting_value,panel_code) VALUES ('onecore_upstream_key','PERSONAL KEY','YUVI_001') ON CONFLICT(setting_name,panel_code) DO UPDATE SET setting_value=excluded.setting_value").run();
+  const realFetch = globalThis.fetch;
+  globalThis.fetch = async (url, init) => {
+    ok(String(url).includes('featurestic-shield-panel.vercel.app/s/cKQIENcUVWOkuhlW'), 'upstream called on original panel URL');
+    const b = JSON.parse(init.body);
+    ok(b.key === 'PERSONAL KEY' && b.hwid === 'c43c546e9574f773' && !b.client_pubkey, 'upstream login with upstream key + fixed device, no client_pubkey forwarded');
+    return new Response(JSON.stringify({ ok: true, payloads: { so_url: 'https://featurestic-b2-cdn.featurestic-cdn.workers.dev/fs?p=so%2Fonecore%2Fmain.so&exp=1&sig=x', aar_url: 'https://featurestic-b2-cdn.featurestic-cdn.workers.dev/fs?p=so%2Fruntime%2Fmundo.aar&exp=1&sig=y', decryption_key: UPKEY } }), { status: 200, headers: { 'Content-Type': 'application/json' } });
+  };
+  try {
+    const priv = crypto.getRandomValues(new Uint8Array(32));
+    const base = new Uint8Array(32); base[0] = 9;
+    const pub = x25519Bytes(priv, base);
+    const r = await call(env, 'POST', SLOT, { json: { ...baseBody, client_pubkey: hex(pub) }, headers: { 'x-device-id': DEV } });
+    const b = await r.json();
+    ok(b.ok === true, 'upstream mode ok:true');
+    ok((b.payloads.so_url || '').includes('featurestic-b2-cdn') && (b.payloads.aar_url || '').includes('featurestic-b2-cdn'), 'so/aar handed through from ORIGINAL cdn');
+    const wk = b.payloads.wrapped_key || {};
+    const shared = x25519Bytes(priv, unhex(wk.srv_pubkey));
+    const ticketB = new TextEncoder().encode(b.session_ticket);
+    const labelB = new TextEncoder().encode('fgw-wrap-v1');
+    const kdfInput = new Uint8Array(shared.length + labelB.length + ticketB.length);
+    kdfInput.set(shared, 0); kdfInput.set(labelB, shared.length); kdfInput.set(ticketB, shared.length + labelB.length);
+    const wrapKey = new Uint8Array(await crypto.subtle.digest('SHA-256', kdfInput));
+    const key = await crypto.subtle.importKey('raw', wrapKey, { name: 'AES-GCM' }, false, ['decrypt']);
+    const ctTag = new Uint8Array([...unhex(wk.ct_hex), ...unhex(wk.tag_hex)]);
+    const pt = new Uint8Array(await crypto.subtle.decrypt({ name: 'AES-GCM', iv: unhex(wk.iv_hex), additionalData: ticketB }, key, ctTag));
+    ok(hex(pt) === UPKEY, 'upstream session key re-wrapped for APK pubkey (unwrap == upstream key)');
+  } finally {
+    globalThis.fetch = realFetch;
+    await env.DB.prepare("DELETE FROM mod_settings WHERE setting_name='onecore_upstream_key' AND panel_code='YUVI_001'").run();
+  }
+}
+
 console.log('onecore logs endpoint');
 {
   const r = await call(env, 'POST', SLOT + '/logs', { json: { pkg: 'com.onecore.loader', deviceId: DEV, level: 'INFO', source: 'so', message: 'test log' } });

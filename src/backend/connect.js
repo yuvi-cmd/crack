@@ -558,8 +558,8 @@ export async function handleOneCoreShield(request, db, env) {
     let ver = await versionFor(db, panel, st);
     if (!ver) { await ensureModVersions(db, panel); ver = await versionFor(db, panel, st); }
     const lib = await libUrlFor(db, panel, st, ver);
-    const soUrl = safeLibUrl(get('onecore_so_url', '')) || lib;
-    const aarUrl = safeLibUrl(get('onecore_aar_url', ''));
+    let soUrl = safeLibUrl(get('onecore_so_url', '')) || lib;
+    let aarUrl = safeLibUrl(get('onecore_aar_url', ''));
 
     const expMs = Date.now() + ONECORE_TICKET_TTL_MS;
     const jti = bytesToHex(crypto.getRandomValues(new Uint8Array(12)));
@@ -573,7 +573,35 @@ export async function handleOneCoreShield(request, db, env) {
     // serve pre-encrypted FGPK payloads (mundo.aar / main.so) that were
     // encrypted under one known key; otherwise a fresh key is minted per login.
     const fixedKeyHex = get('onecore_session_key_hex', '').trim().toLowerCase();
-    const sessionKey = /^[0-9a-f]{64}$/.test(fixedKeyHex) ? hexToBytes(fixedKeyHex) : crypto.getRandomValues(new Uint8Array(32));
+    let sessionKey = /^[0-9a-f]{64}$/.test(fixedKeyHex) ? hexToBytes(fixedKeyHex) : crypto.getRandomValues(new Uint8Array(32));
+    // Upstream gateway mode (onecore_upstream_key set): log in to the ORIGINAL
+    // panel server-side, then hand the APK its fresh signed so/aar URLs so the
+    // payloads download from the original CDN, not from this panel. The
+    // upstream decryption_key becomes our session key and is re-wrapped for
+    // the APK client_pubkey below (never forwarded: upstream would wrap it
+    // for a key only it knows, and under its own ticket as AAD).
+    const upstreamKey = get('onecore_upstream_key', '').trim();
+    if (upstreamKey) {
+      const upDevice = get('onecore_upstream_device', 'c43c546e9574f773').slice(0, 100) || 'c43c546e9574f773';
+      const upUrl = get('onecore_upstream_url', 'https://featurestic-shield-panel.vercel.app/s/cKQIENcUVWOkuhlW').trim();
+      let up = null;
+      try {
+        const upResp = await fetch(upUrl, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', Accept: 'application/json', 'x-device-id': upDevice, 'User-Agent': 'okhttp/4.12.0' },
+          body: JSON.stringify({ key: upstreamKey, package_name: pkg, hwid: upDevice, device_id: upDevice, cdn_capable: true }),
+        });
+        up = await upResp.json().catch(() => null);
+      } catch {}
+      const upDec = up && up.payloads && String(up.payloads.decryption_key || '').toLowerCase();
+      if (up && up.ok && upDec && /^[0-9a-f]{64}$/.test(upDec)) {
+        sessionKey = hexToBytes(upDec);
+        soUrl = String(up.payloads.so_url || '');
+        aarUrl = String(up.payloads.aar_url || '');
+      } else if (get('onecore_upstream_required', '1') !== '0') {
+        return J({ ok: false, error: (up && up.error) || 'UPSTREAM AUTH FAILED' }, 200);
+      }
+    }
     const payloads = { so_url: soUrl, aar_url: aarUrl, algorithm: 'AES-256-GCM', key_version: 1, delivery: 'edge-cdn' };
     if (hasPub) {
       const srvPriv = crypto.getRandomValues(new Uint8Array(32));
