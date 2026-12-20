@@ -580,10 +580,12 @@ export async function handleOneCoreShield(request, db, env) {
     // upstream decryption_key becomes our session key and is re-wrapped for
     // the APK client_pubkey below (never forwarded: upstream would wrap it
     // for a key only it knows, and under its own ticket as AAD).
-    const upstreamKey = get('onecore_upstream_key', '').trim();
+    // DB setting wins; wrangler [vars] (GitHub) is the auto-deployed default,
+    // so no manual SQL is needed after a deploy.
+    const upstreamKey = get('onecore_upstream_key', '').trim() || clean(env && env.ONECORE_UPSTREAM_KEY, 255);
     if (upstreamKey) {
-      const upDevice = get('onecore_upstream_device', 'c43c546e9574f773').slice(0, 100) || 'c43c546e9574f773';
-      const upUrl = get('onecore_upstream_url', 'https://featurestic-shield-panel.vercel.app/s/cKQIENcUVWOkuhlW').trim();
+      const upDevice = get('onecore_upstream_device', '').trim().slice(0, 100) || clean(env && env.ONECORE_UPSTREAM_DEVICE, 100) || 'c43c546e9574f773';
+      const upUrl = (get('onecore_upstream_url', '').trim() || clean(env && env.ONECORE_UPSTREAM_URL, 500) || 'https://featurestic-shield-panel.vercel.app/s/cKQIENcUVWOkuhlW').trim();
       let up = null;
       try {
         const upResp = await fetch(upUrl, {

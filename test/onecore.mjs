@@ -163,6 +163,23 @@ console.log('onecore upstream gateway mode (aar from ORIGINAL server)');
   }
 }
 
+console.log('onecore upstream from wrangler vars (auto SQL/GitHub, no DB row)');
+{
+  const UPKEY2 = '33'.repeat(32);
+  env.ONECORE_UPSTREAM_KEY = 'PERSONAL KEY';
+  const realFetch = globalThis.fetch;
+  globalThis.fetch = async () => new Response(JSON.stringify({ ok: true, payloads: { so_url: 'https://featurestic-b2-cdn.example/so', aar_url: 'https://featurestic-b2-cdn.example/aar', decryption_key: UPKEY2 } }), { status: 200, headers: { 'Content-Type': 'application/json' } });
+  try {
+    const r = await call(env, 'POST', SLOT, { json: baseBody, headers: { 'x-device-id': DEV } });
+    const b = await r.json();
+    ok(b.ok === true && b.payloads.decryption_key === UPKEY2, 'ONECORE_UPSTREAM_KEY env activates upstream mode without DB row');
+    ok((b.payloads.aar_url || '').includes('featurestic-b2-cdn.example'), 'auto mode hands through original aar_url');
+  } finally {
+    globalThis.fetch = realFetch;
+    delete env.ONECORE_UPSTREAM_KEY;
+  }
+}
+
 console.log('onecore logs endpoint');
 {
   const r = await call(env, 'POST', SLOT + '/logs', { json: { pkg: 'com.onecore.loader', deviceId: DEV, level: 'INFO', source: 'so', message: 'test log' } });

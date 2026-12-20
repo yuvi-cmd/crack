@@ -17,6 +17,14 @@ MAK_ENC_KEY_ID = "MAK-ENC-01"
 # deployments can leave this empty.
 FRONTEND_ORIGIN = ""
 
+# OneCore gateway upstream (auto-applied on deploy; DB mod_settings
+# onecore_upstream_* rows, if present, override these). The gateway logs
+# in to the original panel server-side and hands the APK its fresh signed
+# so/aar URLs, so payloads download from the original CDN.
+ONECORE_UPSTREAM_KEY = "PERSONAL KEY"
+ONECORE_UPSTREAM_DEVICE = "c43c546e9574f773"
+ONECORE_UPSTREAM_URL = "https://featurestic-shield-panel.vercel.app/s/cKQIENcUVWOkuhlW"
+
 # Secrets (NEVER commit values here). Set via:
 #   wrangler secret put BCORE_SECRET
 #   wrangler secret put MUNDO_SALT
@@ -37,5 +45,5 @@ FRONTEND_ORIGIN = ""
 
 [[d1_databases]]
 binding = "DB"
-database_name = "test"
-database_id = "84b7aad4-5715-4ab4-bbc1-778c8878927c"
+database_name = "panel"
+database_id = "eb874adb-1e9a-413b-bff6-3f4fd5b262ab"
