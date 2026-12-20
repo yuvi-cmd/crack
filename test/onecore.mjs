@@ -3,7 +3,7 @@
 
 import { DatabaseSync } from 'node:sqlite';
 import app from '../src/index.js';
-import { x25519Bytes, hkdfSha256 } from '../src/backend/connect.js';
+import { x25519Bytes } from '../src/backend/connect.js';
 
 function makeDb() {
   const sqlite = new DatabaseSync(':memory:');
@@ -88,9 +88,13 @@ console.log('onecore shield POST (with X25519 client_pubkey -> wrapped_key)');
   ok(/^[0-9a-f]{64}$/.test(wk.ct_hex || ''), 'ct_hex 64 hex (32-byte session key)');
   ok(/^[0-9a-f]{32}$/.test(wk.tag_hex || ''), 'tag_hex 32 hex');
   ok(!b.payloads.decryption_key, 'no plaintext decryption_key in wrapped mode');
-  // unwrap exactly like the documented scheme: HKDF(shared, salt=ticket, info=fgw-wrap-v1) + AES-GCM AAD=ticket
+  // unwrap exactly like nativeUnwrapSessionKey: SHA256(shared || "fgw-wrap-v1" || ticket) + AES-GCM AAD=ticket
   const shared = x25519Bytes(priv, unhex(wk.srv_pubkey));
-  const wrapKey = await hkdfSha256(shared, new TextEncoder().encode(b.session_ticket), new TextEncoder().encode('fgw-wrap-v1'), 32);
+  const ticketB = new TextEncoder().encode(b.session_ticket);
+  const labelB = new TextEncoder().encode('fgw-wrap-v1');
+  const kdfInput = new Uint8Array(shared.length + labelB.length + ticketB.length);
+  kdfInput.set(shared, 0); kdfInput.set(labelB, shared.length); kdfInput.set(ticketB, shared.length + labelB.length);
+  const wrapKey = new Uint8Array(await crypto.subtle.digest('SHA-256', kdfInput));
   const key = await crypto.subtle.importKey('raw', wrapKey, { name: 'AES-GCM' }, false, ['decrypt']);
   const ctTag = new Uint8Array([...unhex(wk.ct_hex), ...unhex(wk.tag_hex)]);
   let pt = null;

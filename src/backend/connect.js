@@ -449,8 +449,12 @@ export async function handleEncrypt(request, db, panel, env, opts = {}) {
 //
 // Session-key wrapping (when the client sends a 64-hex client_pubkey):
 //   ephemeral X25519 server keypair -> shared secret
-//   wrapKey = HKDF-SHA256(shared, salt=session_ticket, info="fgw-wrap-v1")
+//   wrapKey = SHA256(shared || "fgw-wrap-v1" || session_ticket)
 //   AES-256-GCM(wrapKey, iv=random12, AAD=session_ticket) over the session key
+// (Exact scheme of libcore_rt.so nativeUnwrapSessionKey @0x154cc: it builds
+//  shared||label||ticket, SHA-256s it (fn @0x17e58), then AES-GCM-decrypts
+//  with the ticket as AAD (fn @0x182ac). Verified against a live gateway
+//  capture: the wrapped plaintext equals the no-pubkey decryption_key.)
 // Without a client_pubkey the plain decryption_key is returned, exactly
 // like the live gateway fallback. Payload URLs come from mod_settings
 // onecore_so_url / onecore_aar_url (fallback: the key's mod_versions lib URL).
@@ -476,21 +480,6 @@ async function hmacSha256(keyBytes, dataBytes) {
   const key = await crypto.subtle.importKey('raw', keyBytes, { name: 'HMAC', hash: 'SHA-256' }, false, ['sign']);
   return new Uint8Array(await crypto.subtle.sign('HMAC', key, dataBytes));
 }
-export async function hkdfSha256(ikm, salt, info, len = 32) {
-  const prk = await hmacSha256(salt && salt.length ? salt : new Uint8Array(32), ikm);
-  const out = new Uint8Array(len);
-  let prev = new Uint8Array(0);
-  let done = 0;
-  for (let i = 1; done < len; i++) {
-    const data = new Uint8Array(prev.length + info.length + 1);
-    data.set(prev, 0); data.set(info, prev.length); data[data.length - 1] = i;
-    prev = await hmacSha256(prk, data);
-    out.set(prev.subarray(0, Math.min(prev.length, len - done)), done);
-    done += prev.length;
-  }
-  return out;
-}
-
 // X25519 Montgomery ladder (RFC 7748), BigInt port — portable to Workers,
 // where crypto.subtle X25519 support varies by runtime.
 const X25519_P = (1n << 255n) - 19n;
@@ -587,7 +576,11 @@ export async function handleOneCoreShield(request, db, env) {
       const srvPub = x25519Bytes(srvPriv, X25519_BASE);
       const shared = x25519Bytes(srvPriv, hexToBytes(clientPubHex));
       if (shared.every((b) => b === 0)) return J({ ok: false, error: 'INVALID CLIENT PUBKEY' }, 400);
-      const wrapKeyBytes = await hkdfSha256(shared, ticketBytes, utf8(ONECORE_WRAP_LABEL), 32);
+      const wrapKeyInput = new Uint8Array(shared.length + utf8(ONECORE_WRAP_LABEL).length + ticketBytes.length);
+      wrapKeyInput.set(shared, 0);
+      wrapKeyInput.set(utf8(ONECORE_WRAP_LABEL), shared.length);
+      wrapKeyInput.set(ticketBytes, shared.length + utf8(ONECORE_WRAP_LABEL).length);
+      const wrapKeyBytes = new Uint8Array(await crypto.subtle.digest('SHA-256', wrapKeyInput));
       const wrapKey = await crypto.subtle.importKey('raw', wrapKeyBytes, { name: 'AES-GCM' }, false, ['encrypt']);
       const iv = crypto.getRandomValues(new Uint8Array(12));
       const ctTag = new Uint8Array(await crypto.subtle.encrypt({ name: 'AES-GCM', iv, additionalData: ticketBytes, tagLength: 128 }, wrapKey, sessionKey));
