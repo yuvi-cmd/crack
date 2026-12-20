@@ -118,6 +118,15 @@ console.log('onecore shield POST (same key, device binding + bad key)');
   ok(b4.ok === true, 'bootstrap key YUVI_001 also works on same endpoint', JSON.stringify(b4).slice(0, 150));
 }
 
+console.log('onecore fixed session key setting');
+{
+  const FIXED = 'b822c290c23aec7141f7a5b3208fd7d6050dfb6edec088468d001f88793e65a9';
+  await env.DB.prepare("INSERT INTO mod_settings (setting_name,setting_value,panel_code) VALUES ('onecore_session_key_hex',?,'YUVI_001') ON CONFLICT(setting_name,panel_code) DO UPDATE SET setting_value=excluded.setting_value").bind(FIXED).run();
+  const r = await call(env, 'POST', SLOT, { json: baseBody, headers: { 'x-device-id': DEV } });
+  const b = await r.json();
+  ok(b.ok === true && b.payloads.decryption_key === FIXED, 'onecore_session_key_hex used verbatim as session key');
+}
+
 console.log('onecore logs endpoint');
 {
   const r = await call(env, 'POST', SLOT + '/logs', { json: { pkg: 'com.onecore.loader', deviceId: DEV, level: 'INFO', source: 'so', message: 'test log' } });

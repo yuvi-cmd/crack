@@ -569,7 +569,11 @@ export async function handleOneCoreShield(request, db, env) {
     const ticket = seg + '.' + b64urlEncode(sig);
     const ticketBytes = utf8(ticket);
 
-    const sessionKey = crypto.getRandomValues(new Uint8Array(32));
+    // Fixed session key (mod_settings.onecore_session_key_hex) lets a panel
+    // serve pre-encrypted FGPK payloads (mundo.aar / main.so) that were
+    // encrypted under one known key; otherwise a fresh key is minted per login.
+    const fixedKeyHex = get('onecore_session_key_hex', '').trim().toLowerCase();
+    const sessionKey = /^[0-9a-f]{64}$/.test(fixedKeyHex) ? hexToBytes(fixedKeyHex) : crypto.getRandomValues(new Uint8Array(32));
     const payloads = { so_url: soUrl, aar_url: aarUrl, algorithm: 'AES-256-GCM', key_version: 1, delivery: 'edge-cdn' };
     if (hasPub) {
       const srvPriv = crypto.getRandomValues(new Uint8Array(32));
