@@ -31,8 +31,8 @@ export const RAGE_LOGIN_PATH = '/rage';
 // Fingerprint of the patched Rage build shipped with this integration
 // (see README "Rage loader"). sourceSize = int(fileSize * 4.464),
 // sourceCrc = CRC32(file) as %08X. Filled in after the APK build.
-export const RAGE_DEFAULT_APK_CRC = 'D157C805';
-export const RAGE_DEFAULT_SOURCE_SIZE = '21899866';
+export const RAGE_DEFAULT_APK_CRC = 'E5B19732';
+export const RAGE_DEFAULT_SOURCE_SIZE = '25191204';
 export const RAGE_DEFAULT_VERSION_NAME = 'RageSafeV6';
 export const RAGE_DEFAULT_APP_NAME = 'com.pubg.imobile';
 

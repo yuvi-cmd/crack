@@ -51,7 +51,7 @@ const IV = Buffer.from('hs7db9ufgr4hcg3u', 'utf8');
 const enc = (obj) => { const c = createCipheriv('aes-128-cbc', KEY, IV); return Buffer.concat([c.update(JSON.stringify(obj), 'utf8'), c.final()]).toString('base64'); };
 const dec = (b64) => { const d = createDecipheriv('aes-128-cbc', KEY, IV); return JSON.parse(Buffer.concat([d.update(String(b64), 'base64'), d.final()]).toString('utf8')); };
 
-const FP = { sourceCrc: 'D157C805', sourceSize: '21899866' }; // patched APK defaults in rage.js
+const FP = { sourceCrc: 'E5B19732', sourceSize: '25191204' }; // patched APK defaults in rage.js
 
 async function rageLogin(inner) {
   const r = await call('POST', '/rage', { json: { message: enc(inner) } });
@@ -123,12 +123,12 @@ console.log('rage loader tab');
   const body = await page.text();
   ok(page.status === 200 && body.includes('Rage Loader'), 'loader-manager renders Rage tab');
   ok(body.includes('https://panel.test/rage'), 'loader tab shows baked Rage login URL for this host');
-  ok(body.includes('D157C805'), 'loader tab shows default APK CRC');
+  ok(body.includes('E5B19732'), 'loader tab shows default APK CRC');
 
   const fd = new FormData();
   fd.set('form_type', 'rage_config');
-  fd.set('rage_apk_crc', 'D157C805');
-  fd.set('rage_source_size', '21899866');
+  fd.set('rage_apk_crc', 'E5B19732');
+  fd.set('rage_source_size', '25191204');
   fd.set('rage_app_name', 'com.pubg.imobile');
   fd.set('rage_last_updated', 'RageSafeV6');
   fd.set('rage_apk_url', '');
@@ -139,7 +139,7 @@ console.log('rage loader tab');
   ok(saved.status === 200 && savedBody.includes('Rage loader saved'), 'rage_config saves from loader tab');
 
   const row = await env.DB.prepare("SELECT setting_value FROM mod_settings WHERE panel_code='YUVI_001' AND setting_name='rage_apk_crc'").bind().first();
-  ok(!!row && row.setting_value === 'D157C805', 'rage settings persisted in mod_settings');
+  ok(!!row && row.setting_value === 'E5B19732', 'rage settings persisted in mod_settings');
 
   const still = await rageLogin({ ...base, licenceid: '11111111-2222-3333-4444-555555555555' });
   ok(still.inner && still.inner.status === 'success', 'login still succeeds after loader-tab save');
