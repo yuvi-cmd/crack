@@ -13,7 +13,7 @@
     "mak:check": "node scripts/check-mak-secrets.mjs",
     "mak:secrets": "node scripts/set-worker-secrets.mjs",
     "mak:verify": "node scripts/verify-mak-status.mjs",
-    "test": "node test/smoke.mjs && node test/mak.mjs && node test/bcore.mjs && node test/onecore.mjs"
+    "test": "node test/smoke.mjs && node test/mak.mjs && node test/bcore.mjs && node test/onecore.mjs && node test/rage.mjs"
   },
   "dependencies": {
     "tweetnacl": "^1.0.3"

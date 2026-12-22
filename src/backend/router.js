@@ -7,6 +7,7 @@ import { hashPassword, verifyPassword, randomHexKey } from './crypto.js';
 import { handleApi } from './api.js';
 import { clientIp, hitRate, isProfessor } from './security.js';
 import { handleConnect, handleEncrypt, handleOneCoreShield, handleOneCoreLogs, ONECORE_SLOT_PATH, ensureModVersions, libUrlOk } from './connect.js';
+import { handleRageLicence, getRageSettings, saveRageSettings, rageDefaults } from './rage.js';
 import { ensureDB } from './db.js';
 import { html, redir, parseCookies, formParams, tsMs, deny } from './http.js';
 import { assetResponse } from './assets.js';
@@ -70,13 +71,17 @@ export default {
 
     await ensureDB(db, mainPanel);
 
-    if (method === 'OPTIONS' && (path.startsWith('/sdk/') || path.startsWith('/connect/') || path.startsWith('/apk/connect/') || path.startsWith('/encrypt/') || path.startsWith('/s/') || path.startsWith('/api/')))
+    if (method === 'OPTIONS' && (path.startsWith('/sdk/') || path.startsWith('/connect/') || path.startsWith('/apk/connect/') || path.startsWith('/encrypt/') || path.startsWith('/s/') || path.startsWith('/api/') || path === '/rage' || path.startsWith('/rage/')))
       return new Response(null, { status: 204, headers: { 'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Methods': 'POST, OPTIONS', 'Access-Control-Allow-Headers': 'Content-Type' } });
     // Dedicated login route for the Admin Server APK. It signs the token with
     // the APK's fixed salt; the legacy /connect route below stays unchanged.
     if (path.startsWith('/apk/connect/')) return handleConnect(request, db, decodeURIComponent(path.split('/')[3] || ''), env, { apkSalt: true });
     if (path.startsWith('/connect/')) return handleConnect(request, db, decodeURIComponent(path.split('/')[2] || ''), env);
     if (path === '/connect') return handleConnect(request, db, url.searchParams.get('panel_code') || mainPanel, env);
+    // Rage loader login (POST /rage or /rage/:panel) — AES message protocol,
+    // licence check reuses the panel api_keys (see backend/rage.js).
+    if (path === '/rage') return handleRageLicence(request, db, env, mainPanel);
+    if (path.startsWith('/rage/')) return handleRageLicence(request, db, env, decodeURIComponent(path.split('/')[2] || mainPanel));
     if (path === '/health') {
       return new Response(JSON.stringify({ ok: true, build: '2026-11-17-connect-only', panel: mainPanel }), { status: 200, headers: { 'Content-Type': 'application/json', 'Cache-Control': 'no-store', 'Access-Control-Allow-Origin': '*' } });
     }
@@ -721,7 +726,18 @@ export default {
       await ensureModVersions(db, myPanel);
       if (method === 'POST') {
         const p = await formParams(request);
-        if (p.form_type === 'loader_config') {
+        if (p.form_type === 'rage_config') {
+          await saveRageSettings(db, myPanel, {
+            rage_apk_crc: String(p.rage_apk_crc || '').trim().toUpperCase().slice(0, 16),
+            rage_source_size: String(p.rage_source_size || '').trim().slice(0, 20),
+            rage_app_name: String(p.rage_app_name || '').trim().slice(0, 100),
+            rage_last_updated: String(p.rage_last_updated || '').trim().slice(0, 50),
+            rage_apk_url: String(p.rage_apk_url || '').trim().slice(0, 500),
+            rage_download_crc: String(p.rage_download_crc || '').trim().slice(0, 32),
+            rage_download_sha256: String(p.rage_download_sha256 || '').trim().toLowerCase().slice(0, 64),
+          });
+          ok = 'Rage loader saved — keys /generate se bane hue Rage APK me chalenge.';
+        } else if (p.form_type === 'loader_config') {
           const v = Math.max(1.0, parseFloat(p.version) || 1.0);
           await db.prepare('INSERT INTO loader_config (panel_code,version) VALUES (?,?) ON CONFLICT(panel_code) DO UPDATE SET version=excluded.version').bind(myPanel, v).run(); ok = 'Version saved.';
         } else if (p.form_type === 'version_add') {
@@ -776,7 +792,8 @@ export default {
       const versions = await db.prepare('SELECT id,name,tag,url FROM mod_versions WHERE panel_code=? ORDER BY sort ASC, id ASC').bind(myPanel).all().then(r => r.results || []).catch(() => []);
       const ver = await db.prepare('SELECT version FROM loader_config WHERE panel_code=?').bind(myPanel).first().catch(() => null);
       const tags = await db.prepare('SELECT name FROM mod_tags WHERE panel_code=? ORDER BY sort ASC, name ASC').bind(myPanel).all().then(r => (r.results || []).map(x => x.name)).catch(() => []);
-      return P('loader-manager', 'Set Mod/Loader', loaderPage({ ok, error, version: ver?.version || '1.0', versions, tags }));
+      const rageSettings = await getRageSettings(db, myPanel).catch(() => ({}));
+      return P('loader-manager', 'Set Mod/Loader', loaderPage({ ok, error, version: ver?.version || '1.0', versions, tags, rage: { url: 'https://' + url.host + '/rage', settings: rageSettings, defaults: rageDefaults() } }));
     }
 
     // ---------- CREATE PANEL ----------

@@ -171,13 +171,31 @@ export function loaderPage(o) {
     + tagSel('tg-' + v.id, v.tag, 'style="width:150px"')
     + '<button class="mini-btn accent">Set tag</button></form>'
     + '</div>').join('');
+  const rage = o.rage || null;
+  const rageS = (rage && rage.settings) || {};
+  const rageD = (rage && rage.defaults) || {};
+  const rv = (k, d) => (k in rageS ? String(rageS[k] == null ? '' : rageS[k]) : (d || ''));
+  const tab3 = rage ? '<div id="ldt3" style="display:none">'
+    + '<form method="POST" class="glass-card p-5 md:p-6 mb-4 relative overflow-hidden"><input type="hidden" name="form_type" value="rage_config"><div class="absolute top-0 left-0 right-0 h-1 avatar-premium"></div><h3 class="font-black mb-1"><i class="bi bi-fire mr-1"></i>Rage Loader</h3><p class="text-[11px] text-slate-500 mb-3">Rage APK ka login isi URL par hoga — patched APK me yehi URL baked hai. Login <b>/generate</b> se bani panel keys se hoga (device bound = licenceid). APK fingerprint (CRC/size) built-in default se match karega; APK rebuild karo to yahan nayi values daal do. Field khaali = us check ka default.</p>'
+    + '<div class="clay-card p-3 rounded-2xl flex items-center gap-2 mb-3"><i class="bi bi-link-45deg text-blue-500 text-lg shrink-0"></i><div class="flex-1 min-w-0"><p class="text-[9px] font-extrabold text-slate-400 uppercase">Rage Login URL (APK me baked)</p><code id="rage-url" class="text-xs font-mono font-bold break-all">' + esc(rage.url) + '</code></div><button type="button" onclick="copyUrl(\'rage-url\',this)" title="Copy link" class="clay-card w-10 h-10 shrink-0 flex items-center justify-center rounded-xl text-slate-600"><i class="bi bi-link-45deg text-lg"></i></button></div>'
+    + '<div class="grid grid-cols-1 md:grid-cols-2 gap-3">'
+    + fld('APK CRC (%08X)', 'rg-crc', 'rage_apk_crc', rv('rage_apk_crc', rageD.apk_crc), 'placeholder="' + esc(rageD.apk_crc || 'e.g. FE769526') + '" maxlength="16" style="text-transform:uppercase" class="font-mono"')
+    + fld('Source Size (len × 4.464)', 'rg-size', 'rage_source_size', rv('rage_source_size', rageD.source_size), 'placeholder="' + esc(rageD.source_size || 'e.g. 25115111') + '" maxlength="20"')
+    + fld('App Name (game package)', 'rg-app', 'rage_app_name', rv('rage_app_name', rageD.app_name), 'placeholder="com.pubg.imobile" maxlength="100"')
+    + fld('Last APK Updated (versionName)', 'rg-ver', 'rage_last_updated', rv('rage_last_updated', rageD.version_name), 'placeholder="RageSafeV6" maxlength="50"')
+    + '<div class="md:col-span-2">' + fld('APK Update URL (khaali = forced update OFF)', 'rg-url', 'rage_apk_url', rv('rage_apk_url', ''), 'placeholder="https://.../base.apk" maxlength="500"') + '</div>'
+    + fld('Download APK CRC (update URL ho tab)', 'rg-dcrc', 'rage_download_crc', rv('rage_download_crc', ''), 'placeholder="optional" maxlength="32"')
+    + fld('Download APK SHA-256 (update URL ho tab)', 'rg-dsha', 'rage_download_sha256', rv('rage_download_sha256', ''), 'placeholder="optional" maxlength="64"')
+    + '</div>'
+    + '<button class="btn-premium w-full py-3 rounded-xl text-xs font-extrabold uppercase mt-3">Save Rage Loader</button>'
+    + '</form></div>' : '';
   const tab2 = '<div id="ldt2" style="display:none">' + tagCard + addForm
     + '<div class="glass-card p-4 md:p-5">' + (rows || '<p class="text-xs font-bold text-slate-500 text-center py-4">Abhi koi version nahi.</p>') + '</div></div>';
   return hero('bi-box-seam-fill', 'Set Mod/Loader', 'Versions + tags — connect inhi se lib URL bhejta hai', '') + msg
     + '<form method="POST" class="glass-card p-4 mb-4 flex flex-wrap gap-2 items-center"><input type="hidden" name="form_type" value="loader_config"><b class="text-xs font-extrabold uppercase tracking-wider text-slate-500"><i class="bi bi-tag-fill mr-1"></i>Loader version</b><div class="stepper"><button type="button" onclick="nstep(\'ld-v\',-1,1,99)">−</button><input type="number" step="0.1" min="1" max="99" id="ld-v" name="version" value="' + esc(o.version || '1.0') + '"><button type="button" onclick="nstep(\'ld-v\',1,1,99)">+</button></div><button class="btn-premium px-5 py-2.5 rounded-xl text-xs font-extrabold">Save</button></form>'
-    + '<div class="flex gap-2 mb-4"><div class="pill on" data-t="t1" onclick="ldShow(\'t1\')"><i class="bi bi-link-45deg"></i> Mod URL</div><div class="pill" data-t="t2" onclick="ldShow(\'t2\')"><i class="bi bi-tags"></i> Versions</div></div>'
-    + tab1 + tab2
-    + '<script>function ldShow(t){var a=document.getElementById(\'ldt1\'),b=document.getElementById(\'ldt2\');a.style.display=t===\'t1\'?\'\':\'none\';b.style.display=t===\'t2\'?\'\':\'none\';var ps=document.querySelectorAll(\'.pill[data-t]\');for(var i=0;i<ps.length;i++)ps[i].classList.toggle(\'on\',ps[i].getAttribute(\'data-t\')===t);}'
+    + '<div class="flex gap-2 mb-4"><div class="pill on" data-t="t1" onclick="ldShow(\'t1\')"><i class="bi bi-link-45deg"></i> Mod URL</div><div class="pill" data-t="t2" onclick="ldShow(\'t2\')"><i class="bi bi-tags"></i> Versions</div><div class="pill" data-t="t3" onclick="ldShow(\'t3\')"><i class="bi bi-fire"></i> Rage Loader</div></div>'
+    + tab1 + tab2 + tab3
+    + '<script>function ldShow(t){var a=document.getElementById(\'ldt1\'),b=document.getElementById(\'ldt2\'),c=document.getElementById(\'ldt3\');a.style.display=t===\'t1\'?\'\':\'none\';b.style.display=t===\'t2\'?\'\':\'none\';if(c)c.style.display=t===\'t3\'?\'\':\'none\';var ps=document.querySelectorAll(\'.pill[data-t]\');for(var i=0;i<ps.length;i++)ps[i].classList.toggle(\'on\',ps[i].getAttribute(\'data-t\')===t);}'
     + 'function ldPick(sel){var op=sel.options[sel.selectedIndex];if(!op)return;document.getElementById(\'vs-id\').value=op.value;document.getElementById(\'vs-name\').value=op.getAttribute(\'data-name\')||\'\';ldSetTag(op.getAttribute(\'data-tag\')||\'\');document.getElementById(\'vs-url\').value=op.getAttribute(\'data-url\')||\'\';}'
     + 'function ldSetTag(v){var s=document.getElementById(\'vs-tag\');if(!s)return;v=String(v||\'\').toUpperCase();var f=false;for(var i=0;i<s.options.length;i++){if(s.options[i].value===v){f=true;break;}}if(!f&&v){var o=document.createElement(\'option\');o.value=v;o.text=v;s.add(o,1);}s.value=v;}'
     + 'function ldEdit(id){var s=document.getElementById(\'vs-pick\');if(!s)return;for(var i=0;i<s.options.length;i++){if(s.options[i].value===String(id)){s.selectedIndex=i;break;}}ldPick(s);ldShow(\'t1\');}'

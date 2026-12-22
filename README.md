@@ -59,7 +59,7 @@ step is needed after a deploy.
   tenants, role distribution, recent users/keys, security posture),
   `/generate` (pricing + balance + bulk + server type), `/keys` (reset/edit/extend/bulk)
 - `/users`, `/admins`, `/permissions`, `/referral` (OWNER/ADMIN rules PHP jaise)
-- `/server` (maintenance + mod config), `/settings` (password + branding + API URLs), `/aes` (AES rotate + activation keys), `/api-test`, `/loader-manager`, `/create-panel` (id==1)
+- `/server` (maintenance + mod config), `/settings` (password + branding + API URLs), `/aes` (AES rotate + activation keys), `/api-test`, `/loader-manager` (Mod URL + Versions + **Rage Loader tab** — Rage APK login URL + APK fingerprint), `/create-panel` (id==1)
 - `/sdk/*` — full MAK dashboard, generation, license management, guests,
   devices, sessions, logs, settings, server and hash vault
   (sirf main OWNER id==1 / PROFESSOR). BCORE/MUNDO flow removed.
@@ -73,6 +73,7 @@ step is needed after a deploy.
 - `POST /connect/:panel` — game=PUBG, user_key, serial
 - `POST /apk/connect/:panel` — same body; token is signed with the Admin Server APK salt (`OT5A4FX3TC4NLXYR`). Legacy `/connect` stays unchanged.
 - `POST /encrypt/:panel` — same + AES-256-CBC payload (panel active + AES configured hona chahiye)
+- `POST /rage` (or `/rage/:panel`) — Rage loader APK login (`com.google.rage`): body `{"message": <base64 AES-128-CBC>}` with the APK's hardcoded key/IV (`src/backend/rage.js`), inner fields `sourceDir/sourceSize/sourceCrc/sourceRan/licence/licenceid`. Licence check uses the same panel `api_keys` (`/generate` se bane keys chalenge, device serial = `licenceid`); APK fingerprint gate (CRC `D157C805` / size `21899866` defaults, Loader tab se badlo) mismatch par `{"status":"danger","message":"Apk Verification Failed"}`. Patched Rage APK me login URL baked hai: `https://panel.itsalihasan75.workers.dev/rage` — apna domain ho to APK rebuild karke URL badlo. Deploy ke baad panel se key generate karke APK me login karo.
 - `POST /mak/v2/activate`, `/host/verify`, `/guest/check`, `/status`, `/deactivate` — MAK/2 encrypted envelope
 - `GET /mak/v2/status` — public signing + envelope key status
 - `/mak/v1/*` — removed, always `410 PROTOCOL_REMOVED`
