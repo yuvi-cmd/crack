@@ -52,6 +52,34 @@ const certWithSpki = (spki) => {
   return tlv(0x30, Buffer.concat([tbs, sigAlg, tlv(0x03, Buffer.from([0]))]));
 };
 
+// Minimal stored ZIP containing a single classes.dex entry.
+function crc32(buf) {
+  let c = 0xffffffff;
+  for (const b of buf) {
+    c ^= b;
+    for (let k = 0; k < 8; k++) c = (c >>> 1) ^ (0xedb88320 & -(c & 1));
+  }
+  return (c ^ 0xffffffff) >>> 0;
+}
+function makeDexZip() {
+  const name = Buffer.from('classes.dex');
+  const content = Buffer.concat([Buffer.from('dex\n035\0'), Buffer.alloc(104)]);
+  const crc = crc32(content);
+  const local = Buffer.alloc(30);
+  local.writeUInt32LE(0x04034b50, 0); local.writeUInt16LE(20, 4);
+  local.writeUInt32LE(crc, 14); local.writeUInt32LE(content.length, 18); local.writeUInt32LE(content.length, 22);
+  local.writeUInt16LE(name.length, 26);
+  const cdOffset = local.length + name.length + content.length;
+  const cd = Buffer.alloc(46);
+  cd.writeUInt32LE(0x02014b50, 0); cd.writeUInt16LE(20, 4); cd.writeUInt16LE(20, 6);
+  cd.writeUInt32LE(crc, 16); cd.writeUInt32LE(content.length, 20); cd.writeUInt32LE(content.length, 24);
+  cd.writeUInt16LE(name.length, 28); cd.writeUInt32LE(0, 42);
+  const eocd = Buffer.alloc(22);
+  eocd.writeUInt32LE(0x06054b50, 0); eocd.writeUInt16LE(1, 8); eocd.writeUInt16LE(1, 10);
+  eocd.writeUInt32LE(cd.length + name.length, 12); eocd.writeUInt32LE(cdOffset, 16);
+  return Buffer.concat([local, name, content, cd, name, eocd]);
+}
+
 console.log('vision /v2/*');
 {
   const fd = new FormData();
@@ -71,7 +99,7 @@ console.log('vision /v2/*');
   ok(ks.status === 200 && kb.ok && kb.public_key_b64, 'owner generated RSA manifest key');
 
   // A DEX-only ZIP is enough for protocol verification.
-  const zip = Buffer.from('504b0304140000000800000000000000000000000000000000000000000000000000000000', 'hex');
+  const zip = makeDexZip();
   const up = await call('POST', '/api/vision/container', { headers: auth, json: { data_b64: zip.toString('base64') } });
   const ub = await up.json();
   ok(up.status === 200 && ub.ok && ub.sha256, 'owner uploaded container.jar', JSON.stringify(ub).slice(0, 160));
