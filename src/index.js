@@ -6,6 +6,7 @@ import router from './backend/router.js';
 import { ensureDB } from './backend/db.js';
 import { handleMakV2 } from './mak/protocol-v2.js';
 import { handleBcoreV1 } from './bcore/protocol.js';
+import { handleVisionV2 } from './backend/vision.js';
 import { BCORE_PROTOCOL, canonicalBcore } from './bcore/crypto.js';
 import { json } from './mak/http.js';
 import { PROTOCOL_V2, nowS, randomId } from './mak/crypto.js';
@@ -49,6 +50,20 @@ export default {
         db_bound: !!env.DB,
         server_time: nowS(),
       }, 200, { 'Access-Control-Allow-Origin': '*' });
+    }
+
+    // Vision v0.0.3 container-delivery v2 — licensed by this panel's api_keys.
+    if (url.pathname === '/v2/challenge' || url.pathname === '/v2/authorize'
+      || url.pathname === '/v2/container' || url.pathname === '/v2/status') {
+      const db = env.DB;
+      if (!db) return new Response('Database binding DB is not configured.', { status: 500 });
+      try {
+        await ensureDB(db, env.PANEL_CODE || 'YUVI_001');
+        return await handleVisionV2(request, db, env);
+      } catch (error) {
+        console.error('vision_request_failed', String(error && error.stack ? error.stack : error));
+        return json({ error: 'unavailable' }, 503, { 'Access-Control-Allow-Origin': '*' });
+      }
     }
 
     // Bcore/1 activation is a separate public protocol. It has its own keys,

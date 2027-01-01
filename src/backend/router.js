@@ -8,6 +8,7 @@ import { handleApi } from './api.js';
 import { clientIp, hitRate, isProfessor } from './security.js';
 import { handleConnect, handleEncrypt, handleOneCoreShield, handleOneCoreLogs, ONECORE_SLOT_PATH, ensureModVersions, libUrlOk } from './connect.js';
 import { handleRageLicence, getRageSettings, saveRageSettings, rageDefaults } from './rage.js';
+import { handleVisionAdminApi, visionAdminStatus } from './vision.js';
 import { ensureDB } from './db.js';
 import { html, redir, parseCookies, formParams, tsMs, deny } from './http.js';
 import { assetResponse } from './assets.js';
@@ -28,7 +29,7 @@ import {
 } from './opencode-admin.js';
 
 // ---- frontend ----
-import { layout, authPage } from '../frontend/ui.js';
+import { layout, authPage, esc } from '../frontend/ui.js';
 import { panelLayout } from '../frontend/panel-ui.js';
 import { loginPage, registerPage, resetPage, joinPage } from '../frontend/auth.js';
 import { dashboardPage, generatePage } from '../frontend/sdk/dash.js';
@@ -331,6 +332,38 @@ export default {
     const S = async (route, title, content) => html(layout({ title, route, username: sess.username, panelCode: myPanel, panelName: envName, content, theme: 'emerald', accent: null }));
     const needOA = () => { if (!isOA) return deny(); return null; };
     const needOwner = () => { if (!isOwnerLike) return deny(); return null; };
+
+    // ---------- VISION CONTAINER DELIVERY (owner only) ----------
+    if (path.startsWith('/api/vision/')) return handleVisionAdminApi(request, db, env, sess);
+    if (path === '/sdk/vision') {
+      const g = needOwner(); if (g) return g;
+      const st = await visionAdminStatus(db);
+      return S('sdk/vision', 'Vision Container', `<div class="glass-card p-6 max-w-3xl mx-auto space-y-6">
+        <div><h2 class="text-xl font-bold">Vision v0.0.3 — Container Delivery</h2>
+        <p class="text-sm opacity-75 mt-1">Serves the signed container.jar to Vision via <code>/v2/challenge</code>, <code>/v2/authorize</code>, <code>/v2/container</code>. Licenses come from this panel's <code>api_keys</code>.</p></div>
+        <div class="grid grid-cols-2 gap-3 text-sm">
+          <div class="p-3 rounded-xl bg-black/20">Manifest key: <b>${esc(st.key_id || 'NOT GENERATED')}</b></div>
+          <div class="p-3 rounded-xl bg-black/20">Container: <b>${st.container_ready ? esc(st.container_size + ' bytes') : 'NOT UPLOADED'}</b></div>
+          <div class="p-3 rounded-xl bg-black/20 col-span-2 break-all">SHA-256: <code>${esc(st.container_sha256 || '-')}</code></div>
+        </div>
+        <div class="flex flex-wrap gap-3">
+          <button class="btn-premium px-4 py-2 text-sm font-bold" onclick="visionPost('/api/vision/keys',{})">Generate / Rotate RSA Key</button>
+          <label class="btn-premium px-4 py-2 text-sm font-bold cursor-pointer">Upload container.jar
+            <input type="file" accept=".jar,.zip" class="hidden" onchange="visionUpload(this)"></label>
+        </div>
+        <form id="vision-settings" class="space-y-3 border-t border-white/10 pt-4">
+          <label class="flex items-center gap-2 text-sm"><input type="checkbox" name="enabled" ${st.enabled ? 'checked' : ''}> Vision delivery enabled</label>
+          <label class="flex items-center gap-2 text-sm"><input type="checkbox" name="require_key" ${st.require_key ? 'checked' : ''}> Require active panel api_keys</label>
+          <label class="block text-sm">Allowed APK cert SHA-256 (optional, newline/comma separated)<textarea name="allowed_certs" rows="2" class="w-full mt-1 p-2 rounded-lg bg-black/30 border border-white/10 font-mono text-xs">${esc(st.allowed_certs)}</textarea></label>
+          <button type="submit" class="btn-premium px-4 py-2 text-sm font-bold">Save Settings</button>
+        </form>
+        <div id="vision-out" class="text-xs font-mono opacity-80 break-all"></div>
+      </div><script>
+      async function visionPost(url,body){const r=await fetch(url,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});const j=await r.json();document.getElementById('vision-out').textContent=JSON.stringify(j);if(j.ok)location.reload();}
+      async function visionUpload(input){const f=input.files&&input.files[0];if(!f)return;const buf=await f.arrayBuffer();let bin='';const b=new Uint8Array(buf);for(let i=0;i<b.length;i+=0x8000)bin+=String.fromCharCode.apply(null,b.subarray(i,i+0x8000));visionPost('/api/vision/container',{file_name:f.name,data_b64:btoa(bin)});}
+      document.getElementById('vision-settings').addEventListener('submit',function(e){e.preventDefault();const fd=new FormData(e.target);visionPost('/api/vision/settings',{enabled:fd.has('enabled'),require_key:fd.has('require_key'),allowed_certs:fd.get('allowed_certs')||''});});
+      </script>`);
+    }
 
     // ---------- PROFESSOR CONSOLE (PROFESSOR only) ----------
     if (path === '/professor') {

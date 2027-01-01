@@ -534,3 +534,11 @@ CREATE TABLE IF NOT EXISTS mak_server_key_rotations (
   created_at        INTEGER NOT NULL
 );
 CREATE INDEX IF NOT EXISTS idx_mak_key_rotations_created ON mak_server_key_rotations(created_at);
+
+-- ---------------------------------------------------------------------------
+-- Vision v0.0.3 container-delivery v2 (panel api_keys licensed)
+-- ---------------------------------------------------------------------------
+CREATE TABLE IF NOT EXISTS vision_settings (key TEXT PRIMARY KEY, value TEXT NOT NULL DEFAULT '');
+CREATE TABLE IF NOT EXISTS vision_challenges (id TEXT PRIMARY KEY, challenge TEXT NOT NULL, app_version INTEGER NOT NULL, build_id TEXT NOT NULL, created_at INTEGER NOT NULL, expires_at INTEGER NOT NULL, used INTEGER NOT NULL DEFAULT 0);
+CREATE TABLE IF NOT EXISTS vision_grants (token TEXT PRIMARY KEY, challenge_id TEXT NOT NULL, spki_b64 TEXT NOT NULL, cert_hash TEXT NOT NULL, created_at INTEGER NOT NULL, expires_at INTEGER NOT NULL);
+CREATE TABLE IF NOT EXISTS vision_containers (build_id TEXT PRIMARY KEY, file_name TEXT NOT NULL, data_b64 TEXT NOT NULL, size INTEGER NOT NULL, sha256 TEXT NOT NULL, private_key_b64 TEXT NOT NULL, public_key_b64 TEXT NOT NULL, key_id TEXT NOT NULL, updated_at TEXT NOT NULL DEFAULT (datetime('now')));
