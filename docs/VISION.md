@@ -34,8 +34,9 @@ from `/sdk/vision` and stored in D1 (`vision_settings` /
 
 1. Generate (or import) the RSA manifest key.
 2. Upload the DEX-only `container.jar` (`classes*.dex` only, <= 25 MiB).
-3. Set the patched Vision APK's signing-cert SHA-256 in **Allowed APK certs**
-   if you want to restrict delivery to one signer.
+3. **Allowed APK certs** is the SHA-256 of the AndroidKeyStore attestation
+   leaf certificate (rotates per launch), so leave it empty unless you pin a
+   known cert.
 4. Generate a panel key from `/generate` and copy it to the clipboard before
    starting Vision.
 
@@ -47,10 +48,14 @@ for automation. Private keys are never returned by the API.
 `vision_re/patch_vision.py` + `vision_re/build_patched.py` produce a signed
 copy of Vision with:
 
-- delivery URL -> `https://panel.itsalihasan75.workers.dev` (AES-GCM
+- delivery URL -> `https://crack.itsalihasan75.workers.dev` (AES-GCM
   protected string re-encrypted with the original key),
 - pinned manifest RSA public key -> the panel's public key,
 - original signing-cert and APK inventory seal checks neutralised so the
   re-signed build can start.
+
+The auto-deployed Worker is `crack` (`crack.itsalihasan75.workers.dev`);
+`panel.itsalihasan75.workers.dev` is bound to an older Worker script and must
+be pointed to `crack` to use the old URL.
 
 The original `Vision-(v0.0.3).apk` is never modified.
