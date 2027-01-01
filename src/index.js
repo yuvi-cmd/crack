@@ -11,7 +11,7 @@ import { BCORE_PROTOCOL, canonicalBcore } from './bcore/crypto.js';
 import { json } from './mak/http.js';
 import { PROTOCOL_V2, nowS, randomId } from './mak/crypto.js';
 
-const BUILD = '2026-12-13.6';
+const BUILD = '2026-12-13.7-vision';
 
 function bcoreFailure() {
   return new Response(canonicalBcore({ code: 'SERVER_ERROR', st: false, v: BCORE_PROTOCOL }), {
