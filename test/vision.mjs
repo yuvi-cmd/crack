@@ -104,6 +104,12 @@ console.log('vision /v2/*');
   const ub = await up.json();
   ok(up.status === 200 && ub.ok && ub.sha256, 'owner uploaded container.jar', JSON.stringify(ub).slice(0, 160));
 
+  const plug = Buffer.concat([Buffer.from('main-so-binary-payload-test'), Buffer.alloc(2048)]);
+  const upPlug = await call('POST', '/api/vision/plugin', { headers: auth, json: { data_b64: plug.toString('base64') } });
+  ok(upPlug.status === 200 && (await upPlug.json()).ok, 'owner uploaded libplugin.so');
+  const getPlug = await call('GET', '/v2/plugin');
+  ok(getPlug.status === 200 && Buffer.from(await getPlug.arrayBuffer()).equals(plug), 'GET /v2/plugin returns exact plugin bytes');
+
   const ch = await call('POST', '/v2/challenge', { json: { appVersion: 1, buildId: '00d643e853fcbde65869a7c7072189a68708262f233ac30e8bd207706ae78e6c' } });
   const cb = await ch.json();
   ok(ch.status === 200 && /^[a-f0-9]{64}$/.test(cb.id) && Buffer.from(cb.challenge, 'base64').length === 32, 'challenge returns id + 32-byte challenge');

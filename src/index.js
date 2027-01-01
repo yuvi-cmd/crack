@@ -11,7 +11,7 @@ import { BCORE_PROTOCOL, canonicalBcore } from './bcore/crypto.js';
 import { json } from './mak/http.js';
 import { PROTOCOL_V2, nowS, randomId } from './mak/crypto.js';
 
-const BUILD = '2026-12-13.7-vision';
+const BUILD = '2026-12-13.6';
 
 function bcoreFailure() {
   return new Response(canonicalBcore({ code: 'SERVER_ERROR', st: false, v: BCORE_PROTOCOL }), {
@@ -54,7 +54,8 @@ export default {
 
     // Vision v0.0.3 container-delivery v2 — licensed by this panel's api_keys.
     if (url.pathname === '/v2/challenge' || url.pathname === '/v2/authorize'
-      || url.pathname === '/v2/container' || url.pathname === '/v2/status') {
+      || url.pathname === '/v2/container' || url.pathname === '/v2/status'
+      || url.pathname === '/v2/plugin') {
       const db = env.DB;
       if (!db) return new Response('Database binding DB is not configured.', { status: 500 });
       try {

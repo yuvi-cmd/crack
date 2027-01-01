@@ -219,8 +219,27 @@ export async function handleVisionV2(request, db, env) {
       'Access-Control-Allow-Headers': 'Content-Type, Authorization',
     } });
   }
-  if (method !== 'POST') return fail('invalid_request_or_proof', 405);
   if (!db) return fail('unavailable', 503);
+
+  // Mod/runtime plugin payload (libplugin.so) served to ContainerEntry.
+  if (path === '/v2/plugin') {
+    if (method !== 'GET' && method !== 'POST') return fail('not_found', 405);
+    const row = await db.prepare('SELECT * FROM vision_containers WHERE build_id=?').bind('plugin:main.so').first().catch(() => null);
+    if (!row) return fail('unavailable', 503);
+    const bytes = b64dec(row.data_b64);
+    if (bytes.length !== Number(row.size)) return fail('unavailable', 503);
+    return new Response(bytes, {
+      status: 200,
+      headers: {
+        'Content-Type': 'application/octet-stream',
+        'Content-Length': String(bytes.length),
+        'X-Content-SHA256': String(row.sha256),
+        'Cache-Control': 'no-store',
+      },
+    });
+  }
+
+  if (method !== 'POST') return fail('invalid_request_or_proof', 405);
 
   // Periodic cleanup of stale challenges / grants (best effort).
   const now = Date.now();
@@ -424,9 +443,29 @@ export async function uploadVisionContainer(db, bytes, { fileName = VISION_FILE 
   return { size: data.length, sha256: hash, key_id: keyId };
 }
 
+export async function uploadVisionPlugin(db, bytes, { fileName = 'main.so' } = {}) {
+  const data = bytes instanceof Uint8Array ? bytes : new Uint8Array(bytes);
+  if (data.length < 1024 || data.length > VISION_MAX_SIZE) throw new Error('Invalid plugin size');
+  const hash = await sha256Hex(data);
+  await db.prepare(`INSERT INTO vision_containers
+    (build_id,file_name,data_b64,size,sha256,private_key_b64,public_key_b64,key_id,updated_at)
+    VALUES (?,?,?,?,?,?,?,?,datetime('now'))
+    ON CONFLICT(build_id) DO UPDATE SET
+      file_name=excluded.file_name, data_b64=excluded.data_b64, size=excluded.size,
+      sha256=excluded.sha256, updated_at=datetime('now')`)
+    .bind('plugin:main.so', clean(fileName, 120) || 'main.so', b64enc(data), data.length, hash, '', '', '').run();
+  return { size: data.length, sha256: hash };
+}
+
 export async function visionAdminStatus(db) {
-  const [s, c] = await Promise.all([getSettings(db), getContainer(db)]);
+  const [s, c, p] = await Promise.all([
+    getSettings(db), getContainer(db),
+    db.prepare('SELECT size,sha256 FROM vision_containers WHERE build_id=?').bind('plugin:main.so').first().catch(() => null),
+  ]);
   return {
+    plugin_ready: !!p,
+    plugin_size: p ? Number(p.size) : 0,
+    plugin_sha256: p ? String(p.sha256) : '',
     enabled: s.vision_enabled !== '0',
     require_key: s.vision_require_key !== '0',
     allowed_certs: s.vision_allowed_certs || '',
@@ -470,6 +509,17 @@ export async function handleVisionAdminApi(request, db, env, sess) {
       vision_allowed_certs: clean(body.allowed_certs, 4096),
     });
     return J({ ok: true, ...(await visionAdminStatus(db)) });
+  }
+  if (method === 'POST' && path === '/api/vision/plugin') {
+    let body;
+    try { body = await request.json(); } catch { return J({ ok: false, error: 'INVALID_JSON' }, 400); }
+    const raw = clean(body.data_b64, VISION_MAX_SIZE * 2 + 4096);
+    if (!raw) return J({ ok: false, error: 'MISSING_PLUGIN' }, 400);
+    try {
+      return J({ ok: true, ...(await uploadVisionPlugin(db, b64dec(raw), { fileName: body.file_name })) });
+    } catch (e) {
+      return J({ ok: false, error: String(e && e.message || e) }, 400);
+    }
   }
   if (method === 'POST' && path === '/api/vision/container') {
     let body;
