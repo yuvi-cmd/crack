@@ -90,11 +90,6 @@ export default {
     // OneCore loader gateway — exact slot path the APK POSTs to (oj.a()).
     if (path === ONECORE_SLOT_PATH) return handleOneCoreShield(request, db, env);
     if (path === ONECORE_SLOT_PATH + '/logs') return handleOneCoreLogs(request, db, env);
-    if (path.startsWith('/api/vision/')) {
-      const vs = await getSession(db, request);
-      if (!vs) return new Response(JSON.stringify({ ok: false, error: 'UNAUTHORIZED' }), { status: 401, headers: { 'Content-Type': 'application/json', 'Cache-Control': 'no-store', 'Access-Control-Allow-Origin': '*' } });
-      return handleVisionAdminApi(request, db, env, vs);
-    }
     if (path.startsWith('/api/opencode/')) return handleOpenCodeApi(request, db, env);
     if (path.startsWith('/api/')) {
       const r = await handleApi(request, db, env);
@@ -339,6 +334,7 @@ export default {
     const needOwner = () => { if (!isOwnerLike) return deny(); return null; };
 
     // ---------- VISION CONTAINER DELIVERY (owner only) ----------
+    if (path.startsWith('/api/vision/')) return handleVisionAdminApi(request, db, env, sess);
     if (path === '/sdk/vision') {
       const g = needOwner(); if (g) return g;
       const st = await visionAdminStatus(db);
